@@ -33,6 +33,7 @@ services:
       - VERSO_MARKET=DE
       # Visit counts: /_e and /_e.js are forwarded to Census over the `ewolution` network.
       - VERSO_CENSUS=http://census:4901
+      - DASHBOARD_URL=http://dashboard:8081
     volumes:
       # Sessions and the search cache.
       - verso-data:/data

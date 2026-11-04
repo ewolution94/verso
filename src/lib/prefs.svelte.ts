@@ -1,5 +1,9 @@
-// The viewer's preferences, kept in this browser only. 'system' means no choice stored: the
-// language then follows the browser's, the theme the device's.
+// The viewer's preferences, kept in this browser only. 'system' (Default) means no choice stored:
+// the language and theme then start from Dashboard's default, and without one the language follows
+// the browser's, the theme the device's.
+
+import { readConfig } from '../../vendor/ewo/elements/config-client.js';
+import { themeFor } from './defaults';
 
 export type LanguagePref = 'system' | 'de' | 'en';
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -22,9 +26,13 @@ function load(): Stored {
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
+/** The pick, with Default standing for Dashboard's theme: light, dark, or `system`. */
+const chosen = (theme: ThemePref): ThemePref => themeFor(theme, readConfig().theme);
+
 /** The colours a preference shows right now. */
 export function resolveTheme(theme: ThemePref): 'light' | 'dark' {
-  return theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme;
+  const picked = chosen(theme);
+  return picked === 'system' ? (dark.matches ? 'dark' : 'light') : picked;
 }
 
 /**
@@ -33,11 +41,12 @@ export function resolveTheme(theme: ThemePref): 'light' | 'dark' {
  */
 export function applyTheme(theme: ThemePref) {
   const root = document.documentElement;
-  if (theme === 'system') delete root.dataset.theme;
-  else root.dataset.theme = theme;
+  const picked = chosen(theme);
+  if (picked === 'system') delete root.dataset.theme;
+  else root.dataset.theme = picked;
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const scheme = meta.media.includes('light') ? 'light' : 'dark';
-    meta.content = THEME_COLOR[theme === 'system' ? scheme : theme];
+    meta.content = THEME_COLOR[picked === 'system' ? scheme : picked];
   }
 }
 

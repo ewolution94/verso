@@ -1,6 +1,9 @@
-// Verso's texts in the viewer's language: their choice (prefs), or the browser's until they make
-// one. The pattern is Cantina's (cantina/src/lib/i18n). English when the browser asks for neither.
+// Verso's texts in the viewer's language: their choice (prefs), or until they make one Dashboard's
+// default, else the browser's. The pattern is Cantina's (cantina/src/lib/i18n). English when the
+// browser asks for neither.
 
+import { readConfig } from '../../../vendor/ewo/elements/config-client.js';
+import { languageFor } from '../defaults';
 import { prefs, type LanguagePref } from '../prefs.svelte';
 import { de } from './de';
 import { en, type MessageKey } from './en';
@@ -22,9 +25,9 @@ function detectLocale(): Locale {
 let systemLocale = $state<Locale>(detectLocale());
 addEventListener('languagechange', () => (systemLocale = detectLocale()));
 
-/** The language a preference shows. */
+/** The language a preference shows: its own, or with Default, Dashboard's, else the browser's. */
 export function resolveLocale(pref: LanguagePref): Locale {
-  return pref === 'system' ? systemLocale : pref;
+  return languageFor(pref, readConfig().lang, systemLocale);
 }
 
 /** The language on screen. */
