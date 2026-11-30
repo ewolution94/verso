@@ -123,6 +123,8 @@ self.addEventListener('fetch', (event) => {
   const { pathname } = url;
   // Census's beacon and page views, the login redirects and the API go straight to the network.
   if (pathname === '/healthz' || pathname === '/_e.js' || pathname === '/_e') return;
+  // The feedback button's script comes from Dashboard and changes with it: never from the cache.
+  if (pathname === '/_f.js' || pathname === '/_f') return;
   // The iOS launch images: iOS keeps its own copy from when the app was added to the home screen.
   if (pathname.startsWith('/splash/')) return;
   if (pathname.startsWith('/auth/') || pathname.startsWith('/api/')) return;

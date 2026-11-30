@@ -12,7 +12,7 @@
 //   VERSO_DATA          folder for verso.db: sessions and the search cache (default <project>/data)
 //   VERSO_MARKET        the country whose catalogue is searched (default DE)
 //   VERSO_CENSUS        Census's ingest origin for visit counts, e.g. http://census:4901 (default: off)
-//   DASHBOARD_URL       Dashboard's apps' port for the family's defaults, e.g. http://dashboard:8081
+//   DASHBOARD_URL       Dashboard's apps' port for the family's defaults and feedback, e.g. http://dashboard:8081
 //                       (default: off, so the built-in ones: today's)
 //   VERSO_MOCK=1        a stand-in Spotify (server/mock.mjs), data in the temp folder
 
@@ -25,6 +25,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createApi } from './api.mjs';
 import { createCensus } from './census.mjs';
+import { createFeedback } from './feedback.mjs';
 import { createConfig } from '../vendor/ewo/elements/config-server.js';
 
 const portFlag = process.argv.indexOf('--port');
@@ -84,6 +85,8 @@ const api = createApi({
   mock: MOCK,
 });
 const census = createCensus({ target: process.env.VERSO_CENSUS, site: 'verso' });
+// The feedback button's script and its reports, relayed to Dashboard (server/feedback.mjs).
+const feedback = createFeedback({ target: process.env.DASHBOARD_URL ?? '', site: 'verso' });
 const compressed = new Map();
 
 // Dashboard's values for this app (the language and theme a device that hasn't picked starts
@@ -183,6 +186,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (await census(req, res)) return;
+    if (await feedback(req, res)) return;
     await api(req, res, async () => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405).end();

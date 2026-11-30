@@ -43,6 +43,10 @@
       ontheme-change={(e) => pickTheme(e.detail.value)}
     ></ewo-settings-basics>
   </section>
+  <!-- Bugs and ideas, to Dashboard; shows nothing until /_f.js has defined it. -->
+  <section class="feedback">
+    <ewo-feedback></ewo-feedback>
+  </section>
 </ewo-sheet>
 
 <style>
@@ -51,6 +55,9 @@
     flex-direction: column;
     gap: 16px;
     padding: 4px 0 22px;
+  }
+  .feedback:has(ewo-feedback:not(:defined)) {
+    display: none;
   }
   .label {
     margin: 0;

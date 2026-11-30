@@ -75,7 +75,7 @@ The Spotify app (developer.spotify.com/dashboard) needs:
 | `VERSO_MARKET` | the country whose catalogue is searched (default `DE`) |
 | `VERSO_DATA` | folder for `verso.db` (sessions, search cache); default `./data` |
 | `VERSO_CENSUS` | Census's ingest origin for visit counts (`http://census:4901` on the NAS); off when empty |
-| `DASHBOARD_URL` | Dashboard's apps' port (`http://dashboard:8081` on the NAS): the language and theme a device that hasn't picked starts from (the family's, or Verso's own); off or down, the built-in ones, as before |
+| `DASHBOARD_URL` | Dashboard's apps' port (`http://dashboard:8081` on the NAS): the language and theme a device that hasn't picked starts from (the family's, or Verso's own), and the feedback button's relay (`server/feedback.mjs`); off or down, the built-in ones, as before |
 | `VERSO_MOCK=1` | the stand-in Spotify, with its data in the temp folder |
 | `PORT`, `HOST` | default `0.0.0.0:8080` |
 
