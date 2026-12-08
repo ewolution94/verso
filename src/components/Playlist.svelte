@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
-  import { Shuffle } from '@lucide/svelte';
+  import { ChevronRight, Shuffle } from '@lucide/svelte';
   import '../../vendor/ewo/elements/segmented.js';
   import { app } from '../lib/state.svelte';
   import { t, tn } from '../lib/i18n/index.svelte';
@@ -50,7 +50,7 @@
                 </span>
                 <span class="sub">{#if song.explicit}<span class="explicit" aria-label={t('playlist.explicit')}>E</span>{/if}{song.artists.join(', ')}</span>
               </span>
-              {#if more}<span class="more" aria-hidden="true">+{more}</span>{/if}
+              {#if more}<span class="more" aria-hidden="true">+{more}<ChevronRight size={14} strokeWidth={2.25} /></span>{/if}
             </button>
           {:else}
             <div class="row gap" class:pending={app.searching}>
@@ -129,14 +129,17 @@
     margin: 0;
     padding: 8px 0 0;
   }
+  /* The row reaches 8px past the text on either side, so its hover fill has room. */
   .row {
     display: flex;
     align-items: center;
     gap: 14px;
-    width: 100%;
+    width: calc(100% + 16px);
     min-height: 64px;
-    padding: 8px 0;
+    margin-inline: -8px;
+    padding: 8px;
     border: 0;
+    border-radius: 8px;
     background: none;
     text-align: left;
   }
@@ -145,6 +148,11 @@
   }
   button.row:not(:disabled):active {
     opacity: 0.7;
+  }
+  @media (hover: hover) {
+    button.row:not(:disabled):hover {
+      background: var(--ewo-fill-2);
+    }
   }
   img,
   .cover {
@@ -194,12 +202,21 @@
     font-weight: 700;
     vertical-align: 1px;
   }
+  /* "+2 ›" as a pill, so the row reads as something to open, not a count (the user, 2026-12-07). */
   .more {
     flex: none;
-    color: var(--ewo-fg-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 26px;
+    padding: 0 6px 0 9px;
+    border: 1px solid var(--ewo-line-strong);
+    border-radius: 999px;
+    color: var(--ewo-fg-2);
     font-family: var(--ewo-mono);
     font-size: var(--ewo-text-xs);
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
   .gap .cover {
     background: none;
