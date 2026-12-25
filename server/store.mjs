@@ -47,6 +47,7 @@ export function createStore(file) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
     setTokens: db.prepare('UPDATE sessions SET access_token = ?, refresh_token = ?, expires_at = ? WHERE id = ?'),
     touch: db.prepare('UPDATE sessions SET seen_at = ? WHERE id = ?'),
+    getTokens: db.prepare('SELECT access_token, refresh_token, expires_at FROM sessions WHERE id = ?'),
     dropSession: db.prepare('DELETE FROM sessions WHERE id = ?'),
     pruneSessions: db.prepare('DELETE FROM sessions WHERE seen_at < ?'),
     getSearch: db.prepare('SELECT * FROM searches WHERE phrase = ?'),
@@ -74,6 +75,8 @@ export function createStore(file) {
     setTokens(id, { accessToken, refreshToken, expiresAt }) {
       q.setTokens.run(accessToken, refreshToken, expiresAt, id);
     },
+    /** The session's tokens as they are now. */
+    tokens: (id) => q.getTokens.get(id) ?? null,
     dropSession(cookie) {
       if (cookie) q.dropSession.run(hash(cookie));
     },

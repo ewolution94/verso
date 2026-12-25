@@ -84,7 +84,7 @@ export function createSpotify({ clientId, fetch = globalThis.fetch, concurrency 
     return new SpotifyError(res.status, typeof code === 'string' ? code : '', body);
   }
 
-  /** One Web API request, queued, retried on 429 (after Retry-After) and once on 5xx. */
+  /** One Web API request, queued, retried on 429 (after Retry-After) and, when it only reads, once on 5xx. */
   async function call(token, method, path, { query, body } = {}) {
     const url = new URL(API + path);
     for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
@@ -113,7 +113,8 @@ export function createSpotify({ clientId, fetch = globalThis.fetch, concurrency 
         log.warn?.(`spotify: 429, pausing ${seconds}s`);
         continue;
       }
-      if (res.status >= 500 && attempt < 1) {
+      // A write that answered 5xx may have happened: a second one would make a second playlist.
+      if (res.status >= 500 && attempt < 1 && method === 'GET') {
         await sleep(500);
         continue;
       }

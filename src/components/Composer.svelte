@@ -16,15 +16,19 @@
     void app.text;
     fit();
   });
+  // The font may come after the text, and a turned phone wraps it elsewhere.
+  void document.fonts?.ready.then(fit);
 
   function submit(event?: Event) {
     event?.preventDefault();
-    if (!app.text.trim()) return;
+    if (!app.text.trim() || (!changed && app.searching)) return;
     // Put the keyboard away on the phone, so the playlist is what's on screen.
     if (matchMedia('(pointer: coarse)').matches) field?.blur();
     void app.find();
   }
 </script>
+
+<svelte:window onresize={fit} />
 
 <form class="composer" onsubmit={submit}>
   <label class="visually-hidden" for="message">{t('composer.label')}</label>
@@ -34,7 +38,10 @@
     value={app.text}
     oninput={(e) => app.setText(e.currentTarget.value.replace(/\n/g, ' '))}
     onkeydown={(e) => {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e);
+      // 229: Safari's Enter that ends a choice of characters.
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      if (!e.repeat) submit();
     }}
     rows="1"
     maxlength="160"

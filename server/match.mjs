@@ -91,8 +91,10 @@ export function createMatcher({ store }) {
     if (!pending) {
       pending = fetchPhrase(tokens, phrase, search).finally(() => inflight.delete(phrase));
       inflight.set(phrase, pending);
+      return pending;
     }
-    return pending;
+    // Someone else's search for it: if theirs fails (their login may be gone), this one asks itself.
+    return pending.catch(() => fetchPhrase(tokens, phrase, search));
   }
 
   async function fetchPhrase(tokens, phrase, search) {

@@ -26,7 +26,11 @@ function cookies(req) {
   const out = {};
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const at = part.indexOf('=');
-    if (at > 0) out[part.slice(0, at).trim()] = decodeURIComponent(part.slice(at + 1).trim());
+    if (at <= 0) continue;
+    // Every app under the same domain sees the family's cookies: one that isn't well-formed isn't ours.
+    try {
+      out[part.slice(0, at).trim()] = decodeURIComponent(part.slice(at + 1).trim());
+    } catch {}
   }
   return out;
 }
@@ -64,6 +68,8 @@ export function createApi({ clientId, origin, dataDir, market = 'DE', mock = fal
   const secure = origin.startsWith('https:');
   const redirectUri = `${origin}/auth/callback`;
   const refreshing = new Map();
+  /** Per session: a playlist Spotify created but didn't fill, so trying again fills it and makes no second one. */
+  const unfilled = new Map();
 
   function setCookie(res, name, value, { maxAge, path: cookiePath = '/' }) {
     const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${cookiePath}`, 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAge}`];
@@ -73,6 +79,10 @@ export function createApi({ clientId, origin, dataDir, market = 'DE', mock = fal
 
   /** A valid access token for the session, refreshed (once, however many callers) when due. */
   function accessToken(session) {
+    // Another request of this session may have refreshed them since this one read them, and Spotify
+    // takes a refresh token only once.
+    const now = store.tokens(session.id);
+    if (now) Object.assign(session, now);
     if (session.expires_at - 60_000 > Date.now()) return Promise.resolve(session.access_token);
     let pending = refreshing.get(session.id);
     if (!pending) {
@@ -156,7 +166,10 @@ export function createApi({ clientId, origin, dataDir, market = 'DE', mock = fal
       const first = failures[0];
       log.warn(`match: ${failures.length} lookups failed, first: ${first instanceof SpotifyError ? `${first.status} ${first.code}` : first?.name}`);
     }
-    if (failures.some(loginGone)) emit({ type: 'error', code: 'login' });
+    if (failures.some(loginGone)) {
+      store.dropSession(cookies(req)[SESSION]);
+      emit({ type: 'error', code: 'login' });
+    }
     else emit({ type: 'done', failed: failures.length });
     res.end();
   }
@@ -170,10 +183,18 @@ export function createApi({ clientId, origin, dataDir, market = 'DE', mock = fal
       return send(res, 400, { error: 'invalid' });
     }
     const token = await accessToken(session);
-    const playlist = await spotify.call(token, 'POST', '/me/playlists', {
-      body: { name, public: body.public !== false, ...(description ? { description } : {}) },
-    });
-    await spotify.call(token, 'POST', `/playlists/${encodeURIComponent(playlist.id)}/items`, { body: { uris } });
+    const details = { name, public: body.public !== false, ...(description ? { description } : {}) };
+    const same = JSON.stringify(details);
+    const left = unfilled.get(session.id);
+    unfilled.delete(session.id);
+    const playlist = left?.same === same && Date.now() - left.at < 600_000 ? left.playlist : await spotify.call(token, 'POST', '/me/playlists', { body: details });
+    try {
+      await spotify.call(token, 'POST', `/playlists/${encodeURIComponent(playlist.id)}/items`, { body: { uris } });
+    } catch (err) {
+      // Refused, so it's still empty. Without an answer the songs may be in it.
+      if (err instanceof SpotifyError && err.status >= 400 && err.status !== 404) unfilled.set(session.id, { playlist, same, at: Date.now() });
+      throw err;
+    }
     send(res, 201, {
       id: playlist.id,
       url: playlist.external_urls?.spotify ?? `https://open.spotify.com/playlist/${playlist.id}`,

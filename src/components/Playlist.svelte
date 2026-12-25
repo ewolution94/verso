@@ -7,6 +7,7 @@
   import { t, tn } from '../lib/i18n/index.svelte';
   import type { Mode } from '../lib/segment';
 
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const songs = $derived(app.segments.filter((s) => s.tracks.length));
   const minutes = $derived(Math.round(songs.reduce((sum, s) => sum + (s.tracks[s.pick].ms ?? 0), 0) / 60_000));
   const modes = $derived([
@@ -32,7 +33,7 @@
 
     <ol>
       {#each app.segments as s (s.key)}
-        <li animate:flip={{ duration: 260 }} in:fade={{ duration: 180 }}>
+        <li animate:flip={{ duration: still ? 0 : 260 }} in:fade={{ duration: still ? 0 : 180 }}>
           {#if s.tracks.length}
             {@const song = s.tracks[s.pick]}
             {@const more = s.tracks.length - 1}
@@ -73,6 +74,18 @@
     align-items: center;
     gap: 10px;
     padding-bottom: 12px;
+  }
+  /* German's three lengths and the count don't fit one line of a narrow phone. */
+  @media (max-width: 360px) {
+    .toolbar {
+      flex-wrap: wrap;
+    }
+    .toolbar .count {
+      width: 100%;
+    }
+    .toolbar ewo-segmented {
+      margin-right: auto;
+    }
   }
   .count {
     margin: 0 auto 0 0;

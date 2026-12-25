@@ -49,6 +49,9 @@ npm test
 npm run check
 ```
 
+The browser tests are `tests/e2e/app.mjs`, run with Folio's runner before a push (local only, with the
+stand-in Spotify): `node folio/e2e/run.mjs verso` from `development/`.
+
 Both serve http://127.0.0.1:5600. For `npm run dev`, the Spotify app needs the redirect URI
 `http://127.0.0.1:5600/auth/callback`.
 

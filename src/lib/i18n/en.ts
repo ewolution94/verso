@@ -17,6 +17,7 @@ export const en = {
   'header.mockTitle': 'A stand-in Spotify: nothing here is real',
   'header.account': 'Account',
   'header.logout': 'Log out',
+  'header.logoutFailed': 'No connection: you’re still logged in.',
 
   'settings.title': 'Settings',
   'settings.general': 'General',

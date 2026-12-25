@@ -56,7 +56,7 @@ test('whole titles beat versions of the same length', () => {
 test('the user’s pick wins; shuffle stays within the mode', () => {
   const spans = spansFor(WORDS, TITLES);
   spans.set(spanKey(0, 2), [track('Happy Birthday'), track('Happy Birthday 2')]);
-  const picked = segment(WORDS.length, spans, { mode: 'fewer', picks: new Map([[spanKey(0, 2), 1]]) });
+  const picked = segment(WORDS.length, spans, { mode: 'fewer', picks: new Map([[spanKey(0, 2), 'Happy Birthday 2']]) });
   assert.equal(picked[0].pick, 1);
   for (let seed = 1; seed < 40; seed++) assert.equal(segment(WORDS.length, spans, { mode: 'fewer', seed }).length, 3);
 });

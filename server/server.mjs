@@ -17,8 +17,9 @@
 //   VERSO_MOCK=1        a stand-in Spotify (server/mock.mjs), data in the temp folder
 
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -52,6 +53,12 @@ const MIME = {
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt']);
 
+// The build writes the pre-paint script (public/boot.js) into the page; the policy allows it by its hash.
+const built = path.join(DIST, 'index.html');
+const inline = [...(existsSync(built) ? readFileSync(built, 'utf8') : '').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+  ([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
+);
+
 export const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
@@ -59,7 +66,7 @@ export const SECURITY_HEADERS = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'content-security-policy': [
     "default-src 'self'",
-    "script-src 'self'",
+    `script-src 'self' ${inline.join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
     // Album covers come from Spotify's image CDN.
     "img-src 'self' data: blob: https://i.scdn.co",

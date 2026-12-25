@@ -15,7 +15,11 @@
       await navigator.share({ title: app.name, url }).catch(() => {});
       return;
     }
-    await navigator.clipboard?.writeText(url).catch(() => {});
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      return;
+    }
     copied = true;
     setTimeout(() => (copied = false), 1800);
   }
@@ -46,6 +50,9 @@
     {/if}
     {#if app.problem}<p class="problem" role="alert">{t(app.problem)}</p>{/if}
   </section>
+{:else if app.problem}
+  <!-- Nothing came back at all, so there is no list to say it under. -->
+  <p class="problem" role="alert">{t(app.problem)}</p>
 {/if}
 
 <style>

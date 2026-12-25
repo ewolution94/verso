@@ -52,12 +52,13 @@ export async function logout() {
   await request('/auth/logout', { method: 'POST' });
 }
 
-/** Streams the matches for a message; resolves when the server is done. */
+/** Streams the matches for a message; resolves when the server is done, and fails when it stops before that. */
 export async function match(text: string, onEvent: (event: MatchEvent) => void, signal: AbortSignal) {
   const res = await request('/api/match', { ...json({ text }), signal });
   if (!res.body) throw new ApiError(res.status);
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
+  let finished = false;
   try {
     for (;;) {
       const { value, done } = await reader.read();
@@ -67,13 +68,17 @@ export async function match(text: string, onEvent: (event: MatchEvent) => void, 
       while ((at = buffer.indexOf('\n\n')) >= 0) {
         const chunk = buffer.slice(0, at);
         buffer = buffer.slice(at + 2);
-        if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)));
+        if (!chunk.startsWith('data: ')) continue;
+        const event: MatchEvent = JSON.parse(chunk.slice(6));
+        if (event.type === 'done' || event.type === 'error') finished = true;
+        onEvent(event);
       }
     }
   } catch (err) {
     if (signal.aborted) throw err;
     throw new Offline();
   }
+  if (!finished) throw new ApiError(res.status);
 }
 
 export async function createPlaylist(body: { name: string; public: boolean; uris: string[] }): Promise<Saved> {

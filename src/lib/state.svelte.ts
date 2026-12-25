@@ -36,7 +36,8 @@ class App {
   configured = $state(true);
   notice = $state<MessageKey | null>(null);
 
-  text = $state(read(DRAFT) ?? '');
+  /** 160: as much as the field takes. */
+  text = $state((read(DRAFT) ?? '').slice(0, 160));
   /** The message the results below are for. */
   query = $state('');
   words = $state<string[]>([]);
@@ -48,7 +49,7 @@ class App {
 
   mode = $state<Mode>((['fewer', 'balanced', 'more'] as const).find((m) => m === read(MODE)) ?? 'balanced');
   seed = $state(0);
-  picks = new SvelteMap<string, number>();
+  picks = new SvelteMap<string, string>();
   segments: Segment[] = $derived(segment(this.words.length, this.spans, { mode: this.mode, seed: this.seed, picks: this.picks, breaks: this.breaks }));
 
   settingsOpen = $state(false);
@@ -69,11 +70,20 @@ class App {
       history.replaceState(null, '', location.pathname);
     }
     loadCensus();
+    await this.#who();
+    // Opened without a connection: asked again once there is one, or when the app comes back.
+    const again = () => void (this.status === 'out' && this.notice === 'notice.unreachable' && !document.hidden && this.#who());
+    addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+  }
+
+  async #who() {
     try {
       const { user, configured } = await api.me();
       this.user = user;
       this.configured = configured;
       this.status = user ? 'in' : 'out';
+      if (this.notice === 'notice.unreachable') this.notice = null;
     } catch {
       this.status = 'out';
       this.notice = 'notice.unreachable';
@@ -86,19 +96,23 @@ class App {
   }
 
   setMode(mode: Mode) {
+    if (mode === this.mode) return;
     this.mode = mode;
+    // Another list than the saved one: it can be saved, too.
+    this.saved = null;
     write(MODE, mode);
   }
 
   shuffle() {
     this.picks.clear();
+    this.saved = null;
     this.seed = 1 + Math.floor(Math.random() * 2 ** 31);
   }
 
-  choose(key: string, index: number) {
-    this.picks.set(key, index);
+  choose(key: string, id: string) {
+    if (this.picks.get(key) !== id) this.saved = null;
+    this.picks.set(key, id);
     this.choosing = null;
-    this.saved = null;
   }
 
   async find() {
@@ -151,8 +165,11 @@ class App {
     if (!uris.length || this.saving) return;
     this.saving = true;
     this.problem = null;
+    const search = this.#controller;
     try {
-      this.saved = await api.createPlaylist({ name: this.name.trim() || this.query.slice(0, 100), public: this.public, uris });
+      const saved = await api.createPlaylist({ name: this.name.trim() || this.query.slice(0, 100), public: this.public, uris });
+      // Another message was searched meanwhile: its list isn't the saved one.
+      if (search === this.#controller) this.saved = saved;
     } catch (err) {
       if (err instanceof api.LoginRequired) this.#loggedOut();
       else if (err instanceof api.Offline) this.problem = 'problem.offlineSave';
@@ -162,14 +179,22 @@ class App {
     }
   }
 
-  async logout() {
-    this.#controller?.abort();
-    await api.logout().catch(() => {});
+  /** False when the server didn't hear of it: the login is still there. */
+  async logout(): Promise<boolean> {
+    try {
+      await api.logout();
+    } catch {
+      return false;
+    }
     this.#loggedOut();
     this.notice = null;
+    return true;
   }
 
   #loggedOut() {
+    this.#controller?.abort();
+    this.choosing = null;
+    this.settingsOpen = false;
     this.user = null;
     this.status = 'out';
     this.notice = 'notice.expired';

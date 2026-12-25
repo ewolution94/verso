@@ -26,7 +26,7 @@
     <ul>
       {#each shown.tracks as song, k (song.id)}
         <li>
-          <button class="option" aria-pressed={k === shown.pick} onclick={() => app.choose(shown.key, k)}>
+          <button class="option" aria-pressed={k === shown.pick} onclick={() => app.choose(shown.key, song.id)}>
             {#if song.image}<img src={song.image} alt="" width="44" height="44" loading="lazy" />{:else}<span class="cover"></span>{/if}
             <span class="text">
               <span class="title">{song.name}</span>

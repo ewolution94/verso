@@ -9,6 +9,7 @@ import { createMatcher, exact } from '../server/match.mjs';
 import { createStore } from '../server/store.mjs';
 import { createApi } from '../server/api.mjs';
 import { createSpotify } from '../server/spotify.mjs';
+import { createMockFetch } from '../server/mock.mjs';
 
 test('tokenize keeps the spelling for queries and normalises for comparing', () => {
   assert.deepEqual(
@@ -190,4 +191,90 @@ test('login, match and create a playlist (mock Spotify)', async () => {
   } finally {
     close();
   }
+});
+
+/** The API over a Spotify of the test's own; `answer` may take a request before the mock does. */
+async function serverWith(answer = () => null) {
+  const calls = [];
+  const mock = createMockFetch({ calls });
+  const server = http.createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'verso-test-'));
+  const fetchLike = async (url, init) => (await answer(new URL(String(url)), init)) ?? mock(url, init);
+  const api = createApi({ clientId: 'x', origin, dataDir, fetch: fetchLike, log: { warn() {}, error() {} } });
+  server.on('request', (req, res) => api(req, res, () => res.writeHead(404).end()));
+  const login = await fetch(`${origin}/auth/login`, { redirect: 'manual' });
+  const pkce = login.headers.getSetCookie()[0].split(';')[0];
+  const callback = await fetch(`${origin}/auth/callback?code=c&state=${pkce.split('=')[1].split('.')[0]}`, { redirect: 'manual', headers: { cookie: pkce } });
+  const cookie = callback.headers.getSetCookie().find((c) => c.startsWith('verso_session=')).split(';')[0];
+  const post = (route, body) => fetch(origin + route, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const close = () => (server.closeAllConnections(), server.close(), rmSync(dataDir, { recursive: true, force: true }));
+  return { origin, cookie, post, calls, close };
+}
+
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const TRACK = `spotify:track:${'a'.repeat(22)}`;
+
+test('another app’s broken cookie doesn’t log anyone out', async (t) => {
+  const { origin, cookie, close } = await serverWith();
+  t.after(close);
+  assert.equal((await fetch(`${origin}/api/me`, { headers: { cookie: `other=%E0%A4%A; ${cookie}` } })).status, 200);
+});
+
+test('a playlist Spotify didn’t fill is filled by the next try, not made twice', async (t) => {
+  let refuse = true;
+  const { post, calls, close } = await serverWith((url) => (refuse && url.pathname.endsWith('/items') ? json(502, {}) : null));
+  t.after(close);
+  assert.equal((await post('/api/playlists', { name: 'Hi', public: true, uris: [TRACK] })).status, 502);
+  refuse = false;
+  assert.equal((await post('/api/playlists', { name: 'Hi', public: true, uris: [TRACK] })).status, 201);
+  assert.equal(calls.filter((c) => c.url.endsWith('/me/playlists')).length, 1);
+  // Done: the same name again is a new playlist.
+  assert.equal((await post('/api/playlists', { name: 'Hi', public: true, uris: [TRACK] })).status, 201);
+  assert.equal(calls.filter((c) => c.url.endsWith('/me/playlists')).length, 2);
+});
+
+test('a write Spotify answers with 5xx isn’t sent again by itself', async () => {
+  let calls = 0;
+  const spotify = createSpotify({ clientId: 'x', fetch: async () => (calls++, json(503, {})), log: {} });
+  await assert.rejects(spotify.call('t', 'POST', '/me/playlists', { body: {} }));
+  assert.equal(calls, 1);
+});
+
+test('a refresh token is used once, also by a request that read the session before', async (t) => {
+  let valid = 'mock-refresh';
+  let n = 0;
+  const { origin, cookie, post, close } = await serverWith((url, init) => {
+    if (url.pathname !== '/api/token') return null;
+    const params = new URLSearchParams(String(init.body));
+    if (params.get('grant_type') !== 'refresh_token') return json(200, { access_token: 'a0', expires_in: 1, refresh_token: valid });
+    if (params.get('refresh_token') !== valid) return json(400, { error: 'invalid_grant' });
+    valid = `r${++n}`;
+    return json(200, { access_token: `a${n}`, expires_in: 3600, refresh_token: valid });
+  });
+  t.after(close);
+  // The slow request has read its session, but its body is still on the way while the other one refreshes.
+  let send;
+  const body = new ReadableStream({ start: (c) => (send = (text) => (c.enqueue(new TextEncoder().encode(text)), c.close())) });
+  const slow = fetch(`${origin}/api/playlists`, { method: 'POST', duplex: 'half', headers: { cookie, 'content-type': 'application/json' }, body });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal((await post('/api/playlists', { name: 'One', uris: [TRACK] })).status, 201);
+  send(JSON.stringify({ name: 'Two', uris: [TRACK] }));
+  assert.equal((await slow).status, 201);
+  assert.equal(n, 1);
+});
+
+test('a search someone else started and lost is asked again', async () => {
+  const store = createStore(':memory:');
+  const matcher = createMatcher({ store });
+  const { search } = fakeSearch(['Hello']);
+  let fail;
+  const lost = matcher.match(tokenize('hello'), { search: () => new Promise((_, no) => (fail = no)), emit() {} });
+  const events = [];
+  const mine = matcher.match(tokenize('hello'), { search, emit: (e) => events.push(e) });
+  fail(new Error('login gone'));
+  assert.equal((await lost).failures.length, 1);
+  assert.equal((await mine).failures.length, 0);
+  assert.ok(events.some((e) => e.type === 'span'));
 });

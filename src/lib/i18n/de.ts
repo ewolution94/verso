@@ -16,6 +16,7 @@ export const de: Record<MessageKey, string> = {
   'header.mockTitle': 'Ein Spotify-Ersatz: Hier ist nichts echt',
   'header.account': 'Konto',
   'header.logout': 'Abmelden',
+  'header.logoutFailed': 'Keine Verbindung: Du bist noch angemeldet.',
 
   'settings.title': 'Einstellungen',
   'settings.general': 'Allgemein',

@@ -67,8 +67,8 @@ export type Options = {
   mode: Mode;
   /** 0 for the plain best cut; anything else shuffles near-equal choices. */
   seed?: number;
-  /** The user's chosen track per span key. */
-  picks?: ReadonlyMap<string, number>;
+  /** The user's chosen track per span key, by its id: more tracks may still come in and move it. */
+  picks?: ReadonlyMap<string, string>;
   /** Indexes of words followed by punctuation. */
   breaks?: ReadonlySet<number>;
 };
@@ -109,7 +109,8 @@ export function segment(n: number, spans: ReadonlyMap<string, Track[]>, { mode, 
     const key = spanKey(i, j);
     const tracks = spans.get(key) ?? [];
     const chosen = picks.get(key);
-    const pick = chosen !== undefined && chosen < tracks.length ? chosen : defaultPick(tracks, seed, key);
+    const at = chosen === undefined ? -1 : tracks.findIndex((t) => t.id === chosen);
+    const pick = at >= 0 ? at : defaultPick(tracks, seed, key);
     out.push({ i, j, key: tracks.length ? key : `gap:${i}`, tracks, pick });
   }
   return out.reverse();

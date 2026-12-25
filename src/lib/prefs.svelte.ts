@@ -56,25 +56,32 @@ class Prefs {
 
   setLanguage(language: LanguagePref) {
     this.language = language;
-    this.#save();
+    this.#save('language', language);
   }
 
   setTheme(theme: ThemePref) {
     this.theme = theme;
     applyTheme(theme);
-    this.#save();
+    this.#save('theme', theme);
   }
 
-  #save() {
+  /** Another tab changed something: this one shows it, too. */
+  follow() {
+    const stored = load();
+    this.language = LANGUAGES.find((l) => l === stored.language) ?? 'system';
+    this.theme = THEMES.find((t) => t === stored.theme) ?? 'system';
+    applyTheme(this.theme);
+  }
+
+  #save(key: 'language' | 'theme', value: string) {
     try {
       const stored = load();
-      for (const [key, value] of [['language', this.language], ['theme', this.theme]] as const) {
-        if (value === 'system') delete stored[key];
-        else stored[key] = value;
-      }
+      if (value === 'system') delete stored[key];
+      else stored[key] = value;
       localStorage.setItem(KEY, JSON.stringify(stored));
     } catch {}
   }
 }
 
 export const prefs = new Prefs();
+addEventListener('storage', (event) => event.key === KEY && prefs.follow());

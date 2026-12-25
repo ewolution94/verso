@@ -4,15 +4,30 @@
   import { t } from '../lib/i18n/index.svelte';
 
   let open = $state(false);
+  let failed = $state(false);
+  let busy = false;
   let menu: HTMLElement | undefined = $state();
   const initial = $derived((app.user?.name ?? '?').trim().charAt(0).toUpperCase());
 
   function outside(event: MouseEvent) {
     if (open && menu && !menu.contains(event.target as Node)) open = false;
   }
+
+  function escape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !open) return;
+    if (menu?.contains(document.activeElement)) menu.querySelector<HTMLElement>('.avatar')?.focus();
+    open = false;
+  }
+
+  async function logout() {
+    if (busy) return;
+    busy = true;
+    failed = !(await app.logout());
+    busy = false;
+  }
 </script>
 
-<svelte:window onclick={outside} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
+<svelte:window onclick={outside} onkeydown={escape} />
 
 <header class="bar">
   <div class="inner">
@@ -23,11 +38,12 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <ewo-settings-button class="settings" onclick={() => (app.settingsOpen = true)}></ewo-settings-button>
     <div class="me" bind:this={menu}>
-      <button class="avatar" aria-label={t('header.account')} aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>{initial}</button>
+      <button class="avatar" aria-label={t('header.account')} aria-haspopup="menu" aria-expanded={open} onclick={() => ((failed = false), (open = !open))}>{initial}</button>
       {#if open}
         <div class="menu" role="menu">
           <p class="who">{app.user?.name}</p>
-          <button role="menuitem" onclick={() => app.logout()}>{t('header.logout')}</button>
+          <button role="menuitem" onclick={logout}>{t('header.logout')}</button>
+          {#if failed}<p class="who failed" role="alert">{t('header.logoutFailed')}</p>{/if}
         </div>
       {/if}
     </div>
@@ -111,6 +127,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .failed {
+    max-width: 220px;
+    color: var(--ewo-bad);
+    white-space: normal;
   }
   .menu button {
     display: block;
