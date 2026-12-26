@@ -29,9 +29,10 @@ export default {
   start: {
     env: ({ port, data }) => ({ PORT: String(port), VERSO_MOCK: '1', VERSO_ORIGIN: `http://localhost:${port}`, VERSO_DATA: path.join(data, 'verso') }),
   },
+  align: ['.bar .inner', 'main'],
   pages: [
     // The same address is the app once someone is logged in, as after going Back from it.
-    { name: 'login', path: '/', ready: 'a.primary, #message' },
+    { name: 'login', align: 'this page has no header', path: '/', ready: 'a.primary, #message' },
     { name: 'app', path: '/auth/login', ready: '#message', offline: false },
     {
       name: 'playlist',
